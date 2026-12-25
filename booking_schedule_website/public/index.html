@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book a Time</title>
+<style>
+:root{--ink:#182235;--muted:#64748b;--accent:#635bff;--line:#e5eaf2;--bg:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line);padding:18px max(5vw,20px);display:flex;justify-content:space-between;align-items:center}
+.brand{font-weight:800;font-size:20px;letter-spacing:-.5px}.brand span{color:var(--accent)}
+main{max-width:1000px;margin:44px auto;padding:0 20px}.intro{text-align:center;margin-bottom:28px}.intro h1{font-size:clamp(30px,5vw,44px);letter-spacing:-1.5px;margin:0 0 10px}.intro p{color:var(--muted);margin:0}
+.panel{background:white;border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 40px #1822350a;display:grid;grid-template-columns:1fr 1fr;overflow:hidden}
+.left,.right{padding:30px}.left{border-right:1px solid var(--line)}h2{font-size:18px;margin:0 0 18px}
+label{display:block;font-size:13px;font-weight:650;margin:16px 0 7px}input,select,textarea{width:100%;border:1px solid #d9e0eb;border-radius:10px;padding:12px;font:inherit;background:#fff;color:var(--ink)}input:focus,select:focus,textarea:focus{outline:2px solid #c9c6ff;border-color:var(--accent)}
+.slots{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:15px}.slot{border:1px solid #d9e0eb;background:#fff;border-radius:10px;padding:11px;cursor:pointer;font-weight:650}.slot:hover{border-color:var(--accent);color:var(--accent)}.slot.selected{background:var(--accent);border-color:var(--accent);color:white}.slot:disabled{background:#f1f4f8;color:#a0a8b6;text-decoration:line-through;cursor:not-allowed}
+button.primary{margin-top:20px;width:100%;border:0;border-radius:11px;background:var(--accent);color:white;padding:14px;font-weight:750;font-size:15px;cursor:pointer}button.primary:hover{filter:brightness(.95)}button:disabled{opacity:.5;cursor:wait}
+.small{font-size:12px;color:var(--muted);margin-top:12px}.status{margin-top:14px;padding:12px;border-radius:10px;display:none}.status.ok{display:block;background:#eafaf1;color:#176b3a}.status.err{display:block;background:#fff0f0;color:#a12c2c}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:28px}
+@media(max-width:700px){main{margin:25px auto}.panel{grid-template-columns:1fr}.left{border-right:0;border-bottom:1px solid var(--line)}.left,.right{padding:22px}}
+</style>
+</head>
+<body>
+<header><div class="brand">Book<span>.</span></div><div style="font-size:13px;color:#64748b">Appointments</div></header>
+<main>
+<section class="intro"><h1>Book a time that works.</h1><p>Choose an available date and time below to schedule your appointment.</p></section>
+<div class="panel">
+<section class="left">
+<h2>1. Choose a date & time</h2>
+<label for="date">Appointment date</label><input id="date" type="date">
+<div class="small">Available weekdays · 9:00 AM–5:00 PM · 30-minute appointments</div>
+<div id="slots" class="slots"></div>
+</section>
+<section class="right">
+<h2>2. Your details</h2>
+<form id="booking">
+<label for="name">Full name</label><input id="name" autocomplete="name" required placeholder="Your name">
+<label for="email">Email address</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
+<label for="notes">What is this appointment for? (optional)</label><textarea id="notes" rows="3" placeholder="A few details…"></textarea>
+<button class="primary" id="submit" type="submit">Request booking</button>
+<div id="status" class="status" role="status"></div>
+</form>
+<p class="small">Your selected time is reserved once your booking is confirmed on this page.</p>
+</section>
+</div>
+</main><footer>Simple scheduling · Your time matters</footer>
+<script>
+const dateEl=document.getElementById('date'), slotsEl=document.getElementById('slots'), statusEl=document.getElementById('status');
+let selected='';
+const today=new Date(); const localToday=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+dateEl.min=localToday; dateEl.value=localToday;
+function times(){let out=[];for(let m=9*60;m<17*60;m+=30){let h=Math.floor(m/60),min=m%60;out.push(String(h).padStart(2,'0')+':'+String(min).padStart(2,'0'));}return out;}
+function label(t){let [h,m]=t.split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'AM':'PM');}
+async function loadSlots(){selected='';slotsEl.innerHTML='Loading times…';if(!dateEl.value)return;
+const d=new Date(dateEl.value+'T12:00:00');if(d.getDay()===0||d.getDay()===6){slotsEl.innerHTML='<div class="small">Bookings are available Monday–Friday.</div>';return;}
+try{const res=await fetch('/api/booked?date='+encodeURIComponent(dateEl.value));const booked=(await res.json()).map(x=>x.time);slotsEl.innerHTML='';
+times().forEach(t=>{const b=document.createElement('button');b.type='button';b.className='slot';b.textContent=label(t);b.disabled=booked.includes(t);b.title=b.disabled?'Already booked':'';b.onclick=()=>{selected=t;document.querySelectorAll('.slot').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');};slotsEl.appendChild(b);});
+}catch(e){slotsEl.textContent='Could not load times. Please refresh.'}}
+dateEl.addEventListener('change',loadSlots);loadSlots();
+document.getElementById('booking').addEventListener('submit',async e=>{e.preventDefault();statusEl.className='status';statusEl.textContent='';
+if(!selected){statusEl.className='status err';statusEl.textContent='Please select an available time.';return;}
+const submit=document.getElementById('submit');submit.disabled=true;submit.textContent='Booking…';
+try{const r=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:dateEl.value,time:selected,name:document.getElementById('name').value,email:document.getElementById('email').value,notes:document.getElementById('notes').value})});const data=await r.json();
+if(!r.ok)throw Error(data.error||'Booking failed');statusEl.className='status ok';statusEl.textContent='Booking saved! Your selected time is '+dateEl.value+' at '+label(selected)+'.';await loadSlots();e.target.reset();dateEl.value=localToday;
+}catch(err){statusEl.className='status err';statusEl.textContent=err.message;await loadSlots();}
+finally{submit.disabled=false;submit.textContent='Request booking';}
+});
+</script>
+</body></html>
