@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cornacchia Tech Support | Book an Appointment</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1020;color:#eef2ff;font:16px system-ui,sans-serif}
+main{max-width:720px;margin:32px auto;padding:24px}.panel{background:#151d34;border:1px solid #293653;border-radius:18px;padding:24px}
+h1{margin:0 0 8px;color:#a5b4fc}p{color:#cbd5e1}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{display:block;font-size:14px;color:#cbd5e1;margin-bottom:6px}input,select,textarea{width:100%;padding:12px;border-radius:9px;border:1px solid #465574;background:#0e162b;color:white}
+.field{margin:12px 0}.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.slot{padding:10px;border-radius:8px;border:1px solid #64748b;background:#1e293b;color:#fff;cursor:pointer}.slot:disabled{opacity:.3;cursor:not-allowed}.slot.selected{background:#6366f1;border-color:#a5b4fc}
+button.submit{width:100%;margin-top:18px;padding:14px;background:#6366f1;border:0;border-radius:10px;color:white;font-weight:700;font-size:16px;cursor:pointer}
+#status{padding-top:12px;color:#a5f3fc}.hint{font-size:13px}@media(max-width:520px){.grid{grid-template-columns:1fr}.slots{grid-template-columns:repeat(3,1fr)}main{padding:12px}}
+</style></head><body><main><div class="panel">
+<h1>Cornacchia Tech Support</h1><p>Book a tech support appointment. Select a date and an available time.</p>
+<form id="booking">
+<div class="grid">
+<div class="field"><label for="name">Full name *</label><input id="name" required autocomplete="name"></div>
+<div class="field"><label for="email">Email *</label><input id="email" type="email" required autocomplete="email"></div>
+</div>
+<div class="field"><label for="service">Service needed *</label><select id="service" required><option value="">Choose a service</option><option>PC troubleshooting</option><option>PC cleaning / maintenance</option><option>Hardware upgrade / installation</option><option>Software setup</option><option>Custom tech support</option></select></div>
+<div class="field"><label for="date">Appointment date *</label><input id="date" type="date" required></div>
+<div class="field"><label>Available appointment times *</label><div id="slots" class="slots"><p>Select a date first.</p></div></div>
+<div class="field"><label for="notes">Details (optional)</label><textarea id="notes" rows="3" placeholder="Briefly describe what you need help with"></textarea></div>
+<button class="submit" type="submit">Book appointment</button><div id="status" role="status"></div>
+<p class="hint">Appointments offered in 30-minute blocks, 9 AM–5 PM. Booking confirms only after it is saved.</p>
+</form></div></main>
+<script>
+const dateInput=document.querySelector("#date"),slots=document.querySelector("#slots"),statusEl=document.querySelector("#status");
+let selected="";
+dateInput.min=new Date().toISOString().slice(0,10);
+dateInput.addEventListener("change",loadSlots);
+async function loadSlots(){selected="";slots.innerHTML="Loading…";if(!dateInput.value)return;
+try{const r=await fetch("/api/slots?date="+encodeURIComponent(dateInput.value));const data=await r.json();slots.innerHTML="";
+data.forEach(s=>{const b=document.createElement("button");b.type="button";b.className="slot";b.textContent=fmt(s.time);b.disabled=!s.available;b.onclick=()=>{selected=s.time;document.querySelectorAll(".slot").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")};slots.append(b)});
+if(!data.some(s=>s.available))slots.textContent="No times available for this date.";
+}catch(e){slots.textContent="Unable to load times. Try again."}}
+function fmt(t){let [h,m]=t.split(":").map(Number);return (h%12||12)+":"+String(m).padStart(2,"0")+" "+(h>=12?"PM":"AM")}
+document.querySelector("#booking").addEventListener("submit",async e=>{e.preventDefault();if(!selected){statusEl.textContent="Please select an available time.";return}
+statusEl.textContent="Submitting…";
+const payload={name:document.querySelector("#name").value,email:document.querySelector("#email").value,service:document.querySelector("#service").value,date:dateInput.value,time:selected,notes:document.querySelector("#notes").value};
+try{const r=await fetch("/api/bookings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.error||"Booking failed");
+statusEl.textContent="Confirmed! Your appointment is "+payload.date+" at "+fmt(payload.time)+".";
+selected="";await loadSlots();}catch(err){statusEl.textContent=err.message}});
+</script></body></html>
