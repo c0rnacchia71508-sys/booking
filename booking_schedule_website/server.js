@@ -33,7 +33,7 @@ app.get('/api/booked', (req,res) => {
 app.post('/api/bookings', (req,res) => {
   const {date,time,name,email,notes=''} = req.body || {};
   if (![date,time,name,email].every(v => typeof v === 'string' && v.trim())) return res.status(400).json({error:'Please provide date, time, name, and email.'});
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) return res.status(400).json({error:'Invalid date or time.'});
+ if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return res.status(400).json({error:'Invalid date or time.'});
   try {
     const result = db.prepare('INSERT INTO bookings(date,time,name,email,notes) VALUES(?,?,?,?,?)').run(date,time,name.trim(),email.trim(),String(notes).slice(0,1000));
     res.status(201).json({ok:true,id:result.lastInsertRowid});
